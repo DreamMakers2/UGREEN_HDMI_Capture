@@ -1,0 +1,63 @@
+#!/usr/bin/bash
+set -u
+
+readonly capture_device="/dev/v4l/by-id/usb-MACROSILICON_USB_Video-video-index0"
+readonly runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+readonly data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/ugreen-hdmi-capture"
+
+[[ -e "$capture_device" ]] || exit 0
+
+preview_pid=''
+stop_preview() {
+    if [[ -n "$preview_pid" ]]; then
+        kill -TERM "$preview_pid" 2>/dev/null || true
+        wait "$preview_pid" 2>/dev/null || true
+    fi
+}
+trap 'stop_preview; exit 0' TERM INT HUP
+
+size=1920x1080
+while [[ -e "$capture_device" ]]; do
+    # Explicit USB output mode; separate from the source's HDMI timing.
+    /usr/bin/mpv \
+    --no-config \
+    --osc=no \
+    --profile=low-latency \
+    --no-audio \
+    --cache=no \
+    --idle=yes \
+    --force-window=immediate \
+    --terminal=yes \
+    --input-terminal=no \
+    --term-osd=no \
+    --msg-level=all=warn \
+    --input-ipc-server="$runtime_dir/ugreen-hdmi-capture.sock" \
+    --script="$data_dir/recovery.lua" \
+    --title="UGREEN HDMI Capture" \
+    --demuxer-lavf-o="input_format=mjpeg,video_size=$size,framerate=30" \
+    "av://v4l2:$capture_device" &
+    preview_pid=$!
+    while kill -0 "$preview_pid" 2>/dev/null; do
+        if [[ ! -e "$capture_device" ]]; then
+            stop_preview
+            exit 0
+        fi
+        sleep 0.2
+    done
+    wait "$preview_pid"
+    status=$?
+    preview_pid=''
+    case "$status" in
+        0) break ;;
+        10) size=1920x1080 ;;
+        11) size=1280x720 ;;
+        *) exit "$status" ;;
+    esac
+    sleep 1
+done
+
+# PathExists would immediately reopen a window the user deliberately closed.
+# Keep this activation alive until unplug; the path unit handles the next plug.
+while [[ -e "$capture_device" ]]; do
+    sleep 0.2
+done

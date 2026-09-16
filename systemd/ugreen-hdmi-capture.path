@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch for the UGREEN HDMI capture device
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Path]
+PathExists=/dev/v4l/by-id/usb-MACROSILICON_USB_Video-video-index0
+Unit=ugreen-hdmi-capture.service
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,29 @@
+# Local agent settings and instructions
+/.codex/
+/.agents/
+/AGENTS.md
+
+# Secrets
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Python and test artifacts
+__pycache__/
+*.py[cod]
+/.pytest_cache/
+/.venv/
+/venv/
+
+# Logs, scratch files, and editors
+*.log
+*.tmp
+/tmp/
+/temp/
+*~
+*.swp
+*.swo
+.DS_Store

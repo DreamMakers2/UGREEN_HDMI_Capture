@@ -1,0 +1,13 @@
+[Unit]
+Description=UGREEN HDMI capture preview
+Documentation=man:mpv(1)
+After=graphical-session.target
+PartOf=graphical-session.target
+ConditionPathExists=/dev/v4l/by-id/usb-MACROSILICON_USB_Video-video-index0
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/ugreen-hdmi-capture
+Restart=on-failure
+RestartSec=1
