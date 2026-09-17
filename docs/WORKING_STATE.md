@@ -3,15 +3,15 @@
 ## Objective and boundaries
 
 Implement the approved Vulkan/libplacebo processing and stabilisation design.
-The local software and physical capture/recovery tests pass. The user confirmed
-the clock image looks good. Numerical glass-to-glass latency and distinct-source
-image cadence (rather than decoded-frame cadence) have not been measured.
-Installation of the new build is the remaining approval gate.
+The approved implementation is installed and verified. Software, physical
+capture/recovery and installed-service tests pass. The user confirmed the clock
+image looks good. Numerical glass-to-glass latency and distinct-source image
+cadence (rather than decoded-frame cadence) have not been measured.
 
-The installed capture service is active and unchanged. Meson/vulkan-headers and
-temporary service interruption for hardware tests were explicitly approved.
-Every isolated test restored the original path/service. Deployment and a public
-repository push are not approved.
+The user explicitly approved Meson/vulkan-headers installation, isolated live
+tests, and installation of the tested player/launcher/Lua modules. The service
+is active with the custom player in default 1080 mode. System mpv and the user
+units were not changed. Public repository push remains unapproved.
 
 ## Architecture
 
@@ -80,12 +80,18 @@ repository push are not approved.
   `python tests/hardware.py --run --reconnect --duration 5`. Explicit permission
   is required because these temporarily stop and restore live user units.
 
-## Continuation
+## Installed state
 
-1. Request installation of the tested binary and application files, followed by
-   a controlled service restart. Do not replace system mpv.
-2. Validate installed behavior and update final status. Public push remains
-   unapproved. Do not claim a measured glass-to-glass latency.
-
-Build output stays in ignored .build/native-build; pinned source remains under
-.build/mpv-0.41.0 for continuation. Synthetic screenshots contain no capture data.
+- Player: ~/.local/share/ugreen-hdmi-capture/bin/mpv; launcher:
+  ~/.local/bin/ugreen-hdmi-capture; recovery.lua and lua/ modules beside bin/.
+- Installed file hashes match tested sources/binary. The running process resolves
+  to the custom executable. User service and path unit are both active.
+- Installed acceptance: repeated right-click and explicit pause pass; R and both
+  F2 transitions start fresh custom-player processes; runtime logs show no
+  renderer/Lua failures. Final state is default 1080, 150%, unpaused.
+- Installed 90-degree/200% target is 2160x3840, measured 29.98 fps over five
+  seconds, within the observed device's usable 1080 cadence, without drops.
+- Temporary rollback and test data were removed after successful verification.
+  Build output and pinned source remain under ignored .build/ for future rebuilds.
+- Changes are committed locally. Public push is not approved or required to use
+  this installation. Report numerical latency as unmeasured, not zero.
