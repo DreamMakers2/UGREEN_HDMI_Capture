@@ -6,9 +6,12 @@ in `XDG_RUNTIME_DIR` (or `/run/user/<uid>`); commands through this socket contro
 the player. Use a private, user-owned runtime directory and install scripts
 only from sources you trust.
 
-The adapter supplies media to the system mpv/FFmpeg stack. Keep those packages
-and the Linux UVC driver maintained through your distribution. This repository
-does not bundle those components or provide firmware.
+The adapter supplies media to the project’s pinned, patched mpv player and the
+system FFmpeg/libplacebo/OpenCV libraries. Keep system libraries and the Linux
+UVC/Vulkan drivers maintained through your distribution. A system mpv update
+does not update the custom player: maintainers must review the pinned release
+and downstream patch, rebuild, validate and reinstall it. The build helper
+verifies the upstream archive checksum. This repository provides no firmware.
 
 Report vulnerabilities privately through
 [GitHub private vulnerability reporting](https://github.com/DreamMakers2/UGREEN_HDMI_Capture/security/advisories/new).

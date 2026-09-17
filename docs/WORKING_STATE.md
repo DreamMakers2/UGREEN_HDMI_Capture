@@ -11,7 +11,7 @@ cadence (rather than decoded-frame cadence) have not been measured.
 The user explicitly approved Meson/vulkan-headers installation, isolated live
 tests, and installation of the tested player/launcher/Lua modules. The service
 is active with the custom player in default 1080 mode. System mpv and the user
-units were not changed. Public repository push remains unapproved.
+units were not changed. The user tested and accepted the result, and authorized publication to main.
 
 ## Architecture
 
@@ -93,5 +93,5 @@ units were not changed. Public repository push remains unapproved.
   seconds, within the observed device's usable 1080 cadence, without drops.
 - Temporary rollback and test data were removed after successful verification.
   Build output and pinned source remain under ignored .build/ for future rebuilds.
-- Changes are committed locally. Public push is not approved or required to use
-  this installation. Report numerical latency as unmeasured, not zero.
+- User acceptance and publication to main were explicitly authorized on
+  2026-09-17. Report numerical latency as unmeasured, not zero.

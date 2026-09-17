@@ -38,9 +38,8 @@ python tools/build-native.py
 ```
 
 The output is `.build/native-build/mpv`. It is intentionally ignored by Git.
-The native, synthetic, and approved physical checks have passed. Installing the
-custom player or restarting an installed capture service remains subject to
-final user authorization; see [the working state](../docs/WORKING_STATE.md).
+The native, synthetic, physical and installed-service checks have passed.
+Follow [Setup](../docs/SETUP.md) to install or update the user-local player.
 
 ## Native checks
 

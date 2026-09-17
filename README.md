@@ -1,57 +1,83 @@
 # UGREEN HDMI Capture
 
-A Linux, video-only preview for UGREEN/MacroSilicon USB HDMI capture adapters.
-It opens the V4L2/MJPEG device with a custom, separately built mpv 0.41
-`gpu-next` Vulkan renderer. The application does not record or capture audio.
+A real-time, video-only Linux preview for UGREEN/MacroSilicon USB HDMI capture
+adapters, with GPU image processing and configurable stabilisation. The Vulkan
+implementation is installed, hardware-tested, and user-accepted.
 
-Native, synthetic, and approved physical validation have passed; see
-[the working state](docs/WORKING_STATE.md) for the record. Final installation
-or deployment still requires explicit user authorization.
+## Processing
 
-The launcher requests 1920x1080 or 1280x720 MJPEG at 60 fps. Hardware testing
-shows 1080p has about 30 usable frames per second: although the adapter
-advertises 60, its direct V4L2 stream alternates full JPEGs with four-byte
-stubs sharing a PTS. Valid JPEGs arrive every 32–36 ms, and FFmpeg independently
-reports progressive 30 fps. At 720p it delivers 60 usable fps. The custom GPU
-path has also passed a synthetic 1080p60 run, which is not adapter evidence.
+```text
+V4L2 / MJPEG → FFmpeg decode → optional hqdn3d denoise
+            → mpv gpu-next / libplacebo / Vulkan
+            → rotation + stabilisation + crop + tonal processing
+            → GPU upscale to an independent render target → display
+```
 
-The latest 10-second hardware runs rendered 1080p at 29.923 fps with a
-2880x1620 target and 29.875 fps with the full 3840x2160 target. Full processing
-at 720p rendered 59.953 fps at 2560x1440. All runs reported zero drops and no
-renderer or Lua errors. No numerical glass-to-glass latency measurement has
-been made.
+- Rotation through the full 0–359° range in 1° or exact 90° steps.
+- None, fit, fill and intelligent crop modes, with automatic portrait/landscape
+  orientation and bounded, rate-limited stabilisation crop.
+- Configurable translation/roll stabilisation using downsampled-luma OpenCV
+  tracking and causal motion smoothing that follows sustained pans.
+- Independent exposure, saturation and sharpness for shadows, midtones and
+  highlights in one application-owned GLSL stage.
+- True 150–200% GPU rendering, including intermediate factors such as 173.3%.
+  Render resolution is independent of the final window/display size.
+- Lua controls, named presets, session state, watchdog and fresh-process recovery.
+  Repeated right-clicks open the panel without freezing or pausing playback.
+
+The player is a separately built, minimally patched **mpv 0.41.0**. System mpv is
+not replaced. Full-resolution geometry, grading, sharpening and scaling stay on
+the GPU; only the small tracking image is analysed on the CPU. NVIDIA uses its
+Linux Vulkan driver. Maxine/RTX Video is not required. The application does not
+record audio/video or generate interpolated frames.
+
+## Get started
+
+Follow [Setup](docs/SETUP.md) to install dependencies, build the pinned player,
+and install the launcher and user service. Use [Native implementation](native/README.md)
+for build details, crop semantics and renderer checks.
 
 | Control | Action |
 | --- | --- |
-| Right-click | Open or close the processing panel; it never pauses playback |
-| Space | Pause or resume deliberately |
-| `R` | Reconnect the current capture mode in a fresh mpv process |
-| `F2` | Toggle 1080p and 720p capture modes |
-| `F` or double-click | Toggle fullscreen when the panel is closed |
+| Right-click | Open the processing panel; never pauses |
+| Space | Pause/resume deliberately |
+| `R` | Reconnect the current mode in a fresh process |
+| `F2` | Switch between 1080p and 720p capture |
+| `F` | Toggle fullscreen |
+| Double-left-click | Toggle fullscreen when the panel is closed |
 | Escape | Close the panel, then leave fullscreen |
-| `[` / `]` | Select the previous or next named preset while the panel is open |
-| Ctrl+S / Ctrl+L | Save or load the selected named preset |
-| Close window | Keep the preview closed until the next USB connection |
+| Page Up / Page Down | Change panel page |
+| Enter | Enter an exact value for the slider under the pointer |
+| `[` / `]` | Select a named preset while the panel is open |
+| Ctrl+S / Ctrl+L | Save/load the selected preset |
+| Close window | Stay closed until the next USB connection |
 
-The Lua panel controls rotation, crop policy, render scale, stabilisation,
-denoise, and independent shadows, midtones, and highlights exposure,
-saturation, and sharpness. Press Enter to type an exact value for a selected
-slider. Settings survive reconnects within one USB activation. Named presets
-are stored at `$XDG_CONFIG_HOME/ugreen-hdmi-capture/presets.json` (by default,
-under `~/.config`).
+The panel also provides Save, Load and New preset buttons. Settings survive
+reconnects within one USB activation. Named presets are stored in
+`$XDG_CONFIG_HOME/ugreen-hdmi-capture/presets.json` (normally under `~/.config`).
 
-Render scale from 150 to 200% creates a matching GPU intermediate target; it
-does not merely enlarge the window. The final image is fitted to the display
-separately. Stabilisation tracks small decoded-luma images on the CPU, while
-full-resolution geometry and image processing run through Vulkan. It does not
-generate interpolated frames.
+## Verified hardware behavior
 
-- [Setup and troubleshooting](docs/SETUP.md)
-- [Native implementation, build, and validation](native/README.md)
-- [Maintenance notes](docs/MAINTENANCE.md)
+The launcher requests MJPEG at 60 fps in both capture modes. On the tested adapter:
+
+| Capture mode | Usable decoded rate | Full-processing render target | Measured render rate |
+| --- | --- | --- | --- |
+| 1920×1080 | About 30 fps | 3840×2160 (200%) | 29.875 fps |
+| 1280×720 | About 60 fps | 2560×1440 (200%) | 59.953 fps |
+
+These ten-second hardware runs reported zero frame drops. At 1080p, the adapter
+advertises 60 fps but alternates full JPEGs with four-byte stubs; this is not
+60 usable images per second. The GPU path separately passed synthetic 1080p60
+processing. Reconnect, mode switching, repeated right-clicks and physical USB
+unplug/replug passed. Numerical glass-to-glass latency remains unmeasured.
+See [Maintenance](docs/MAINTENANCE.md) for test conditions and limits.
+
+## Project information
+
+- [Changes](CHANGELOG.md)
 - [Contribution checks](.github/CONTRIBUTING.md)
 - [Security](.github/SECURITY.md)
 
-The application is Apache 2.0 with Commons Clause. The separately marked
-native mpv extension and its native tests are GPL-2.0-or-later; see
-[LICENSE](LICENSE), [NOTICE](NOTICE), and [native/COPYING](native/COPYING).
+Application code uses Apache 2.0 with Commons Clause. The native mpv extension
+and marked native tests use GPL-2.0-or-later. See [LICENSE](LICENSE),
+[NOTICE](NOTICE) and [native/COPYING](native/COPYING).

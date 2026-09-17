@@ -1,8 +1,8 @@
 # Contributing
 
-Keep changes small. Preserve fresh-process recovery, the 60 fps request versus
-the separately validated 30 fps historical baseline, and the distinction
-between synthetic checks and hardware evidence. Discuss substantial changes in
+Keep changes small. Preserve fresh-process recovery and distinguish requested
+60 fps from observed usable capture rates (1080p ~30, 720p ~60 on the tested
+adapter). Keep synthetic checks separate from hardware evidence. Discuss substantial changes in
 an issue or pull request at
 https://github.com/DreamMakers2/UGREEN_HDMI_Capture.
 

@@ -56,7 +56,7 @@ not GPU completion or capture-to-display latency.
 ## Installed copies
 
 Installed desktop files are independent of the checkout. Rebuild and install
-an update through [Setup](SETUP.md) after final user authorization. Keep
+an update through [Setup](SETUP.md), stopping the existing preview first. Keep
 `AGENTS.md` and local `.codex/` settings out of version control.
 
 The 2026-09-17 user installation was explicitly approved and verified. Its
@@ -64,3 +64,6 @@ custom-player executable and Lua/launcher files match the tested build. Installe
 right-click/pause, R and both F2 mode transitions passed; a 2160x3840 portrait
 render target sustained 29.98 fps without drops. The service was left active in
 default 1080 mode. System mpv and the existing user units were not replaced.
+
+The user completed their own testing and accepted the new solution on
+2026-09-17, then authorized publication to the repository’s `main` branch.

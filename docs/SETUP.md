@@ -53,11 +53,14 @@ Build from the repository root:
 python tools/build-native.py
 ```
 
-The resulting player is `.build/native-build/mpv`. Native, synthetic, and
-physical validation have passed. Installing it or enabling the user service is
-a separate external action and requires final user authorization.
+The resulting player is `.build/native-build/mpv`. The commands below install
+it for your desktop user. Stop an existing preview before replacing the player
+or Lua files; the system mpv package remains unchanged.
 
 ```sh
+# For an existing installation, stop both units before updating files.
+systemctl --user stop ugreen-hdmi-capture.path
+systemctl --user stop ugreen-hdmi-capture.service
 install -Dm755 .build/native-build/mpv "$HOME/.local/share/ugreen-hdmi-capture/bin/mpv"
 for module in src/lua/*.lua; do
     install -Dm644 "$module" "$HOME/.local/share/ugreen-hdmi-capture/lua/$(basename "$module")"
@@ -67,9 +70,13 @@ install -Dm644 src/recovery.lua "$HOME/.local/share/ugreen-hdmi-capture/recovery
 install -Dm644 systemd/ugreen-hdmi-capture.service "$HOME/.config/systemd/user/ugreen-hdmi-capture.service"
 install -Dm644 systemd/ugreen-hdmi-capture.path "$HOME/.config/systemd/user/ugreen-hdmi-capture.path"
 systemctl --user daemon-reload
-systemctl --user enable --now ugreen-hdmi-capture.path
-systemctl --user restart ugreen-hdmi-capture.service
+systemctl --user enable ugreen-hdmi-capture.path
+systemctl --user start ugreen-hdmi-capture.service
+systemctl --user start ugreen-hdmi-capture.path
 ```
+
+On a first installation, the stop command can report that the units do not
+exist yet; continue with file installation.
 
 The service expands `%h` to the desktop user's home directory. With a custom
 `XDG_CONFIG_HOME`, install the units below its `systemd/user` directory. With a
@@ -130,9 +137,9 @@ and screenshots can contain private source-screen data.
 
 ## Update or remove
 
-To update, repeat the build and installation steps from the new checkout after
-final user authorization. Installed copies do not follow later source edits
-automatically.
+To update, repeat the build and installation steps from the new checkout,
+including stopping both units before overwriting files. Installed copies do not
+follow later source edits automatically.
 
 To remove a default installation:
 
