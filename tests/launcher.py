@@ -24,7 +24,7 @@ sys.exit([11, 10, 0][n])
     script.write_text(source.read_text().replace(
         '/dev/v4l/by-id/usb-MACROSILICON_USB_Video-video-index0', str(device)
     ).replace('/usr/bin/mpv', str(fake)))
-    env = dict(os.environ, TEST_CALLS=str(calls))
+    env = dict(os.environ, TEST_CALLS=str(calls), UGREEN_MPV=str(fake), XDG_RUNTIME_DIR=str(root))
 
     # Absent USB device should do nothing.
     subprocess.run(['bash', str(script)], env=env, check=True, timeout=3)
@@ -40,12 +40,16 @@ sys.exit([11, 10, 0][n])
             time.sleep(0.1)
         assert len(lines) == 3, lines
         for line, size in zip(lines, ['1920x1080', '1280x720', '1920x1080']):
-            assert f'video_size={size},framerate=30' in line
+            assert f'video_size={size},framerate=60' in line
+        for line in lines:
+            for option in ('--input-default-bindings=no', '--input-builtin-bindings=no', '--vo=gpu-next', '--gpu-api=vulkan', '--ugreen=yes', '--hwdec=no'):
+                assert option in line, option
         time.sleep(1)
         assert process.poll() is None, 'normal close must wait for unplug'
         assert len(calls.read_text().splitlines()) == 3, 'window must stay closed'
         device.unlink()
         assert process.wait(timeout=3) == 0, 'unplug must finish activation'
+        assert not list(root.glob('ugreen-capture.*')), 'activation state must be cleaned up'
     finally:
         if process.poll() is None:
             process.terminate()

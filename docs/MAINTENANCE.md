@@ -1,37 +1,47 @@
 # Maintenance
 
-Keep this hobby tool small: Bash and Lua source in `src/`, user units in
-`systemd/`, and isolated tests in `tests/`. Run the checks in
-[Contributing](../.github/CONTRIBUTING.md) after relevant changes.
+Keep this hobby project small. The launcher and recovery script are in `src/`,
+the processing-panel modules are in `src/lua/`, the user units are in
+`systemd/`, the downstream mpv patch and native renderer are in `native/`, and
+focused checks are in `tests/`. Run the relevant checks in
+[Contributing](../.github/CONTRIBUTING.md) after a change.
 
 ## Behavior to preserve
 
-- Each activation starts at MJPEG 1080p30, video only, with playback controls hidden.
-- R reopens the current mode; F2 toggles 1080p30/720p30 for that activation.
-- Recovery starts a fresh mpv process. Lua exit codes 10 and 11 select the mode.
-- The watchdog handles ten seconds without timestamp progress and respects pause
-  and stop. Advancing but corrupted frames require R/F2.
+- A USB activation starts an MJPEG 1080p request at 60 fps, with video only and
+  no playback controls. The requested mode is not a validated physical rate.
+- `R` starts a fresh process in the same mode. `F2` switches the 1080p and 720p
+  requests for the activation. Lua exit codes 10 and 11 select those modes.
+- The timestamp watchdog handles ten seconds without progress while respecting
+  deliberate pause and stop. Corruption with advancing timestamps still needs
+  `R` or `F2`.
+- Right-click opens the processing panel and never pauses. Fullscreen, presets,
+  numeric values, and session state follow the controls documented in the
+  README.
 - Normal window close keeps the preview closed until USB removal or an explicit
   service restart.
 
-## Recorded hardware evidence
+## Evidence and limits
 
-During the original repair, both mpv and direct FFmpeg capture reproduced
-corrupted BIOS frames. Mode changes restored readable output. Live 1080p30 and
-720p30, R/F2, pause, close, and process recovery passed. A physical reconnect
-still required F2; the user accepted this fallback with 1080p30 as the default.
-In-process V4L2 replacement crashed mpv 0.41/FFmpeg 9, which is why recovery
-uses fresh processes.
+The original hardware repair reproduced corrupted BIOS frames with both direct
+mpv and FFmpeg capture. Switching modes restored readable output. The prior
+physical checks passed at 1080p30 and 720p30, including `R`, `F2`, pause, close,
+and fresh-process recovery. Replacing a live V4L2 file in mpv 0.41/FFmpeg 9
+crashed, so recovery deliberately opens a fresh process.
 
-## Repository and installation
+The current native build, Vulkan shader, geometry, OpenCV motion, and synthetic
+native mpv checks pass. They show that the custom pipeline builds and processes
+a generated 1080p60 source. They do not demonstrate adapter frame delivery,
+image quality from HDMI hardware, sustained physical performance, or end-to-end
+latency. The live capture service remains outside test scope until an approved
+physical-validation window is available.
 
-The public repository is
-[DreamMakers2/UGREEN_HDMI_Capture](https://github.com/DreamMakers2/UGREEN_HDMI_Capture).
-The published history starts with a single `initial public release` commit.
-The `public-release-2026-09-16` tag identifies that release. Local `AGENTS.md`
-and `.codex/` settings stay outside version control.
+Keep synthetic results and hardware observations separate in commits, issues,
+and documentation. Do not derive latency from `cpu_submit_ms`: it is CPU
+analysis/submission time, not GPU completion or capture-to-display latency.
 
-Installed desktop copies are independent of the checkout. File moves and source
-edits do not update those copies; use [Setup](SETUP.md) to install an update.
-The layout cleanup changed source paths and documentation; the runtime script
-contents and installed destinations remain identical.
+## Installed copies
+
+Installed desktop files are independent of the checkout. Rebuild and install
+an update through [Setup](SETUP.md) after source changes and its validation
+gate. Keep `AGENTS.md` and local `.codex/` settings out of version control.

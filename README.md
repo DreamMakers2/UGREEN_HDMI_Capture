@@ -1,70 +1,51 @@
 # UGREEN HDMI Capture
 
-A small Linux desktop preview tool for a UGREEN/MacroSilicon USB HDMI capture adapter.
+A Linux, video-only preview for UGREEN/MacroSilicon USB HDMI capture adapters.
+It opens the V4L2/MJPEG device with a custom, separately built mpv 0.41
+`gpu-next` Vulkan renderer. The application does not record or capture audio.
 
-![Platform: Linux](https://img.shields.io/badge/platform-Linux-blue)
-![Player: mpv](https://img.shields.io/badge/player-mpv-purple)
-![License: Apache 2.0 + Commons Clause](https://img.shields.io/badge/license-Apache_2.0_%2B_Commons_Clause-lightgrey)
+This development version is still subject to the validation gate in
+[the working state](docs/WORKING_STATE.md). Do not replace an installed player
+or deploy it to the capture service until that gate, including the physical
+device checks, has passed.
 
-Plug in the `534d:2109` capture adapter to open a video-only mpv window at
-MJPEG 1920×1080, 30 fps. The systemd user path unit watches the adapter's V4L2
-device. This is a preview utility, with no recording or audio capture.
+The launcher requests 1920x1080 or 1280x720 MJPEG at 60 fps. That is a request
+for the adapter's advertised mode, not proof that it delivers 60 distinct
+source frames per second. The earlier physical validation covered 1080p30 and
+720p30 only. Physical frame delivery and end-to-end latency have not been
+established for this pipeline.
 
 | Control | Action |
 | --- | --- |
-| R | Reconnect in the current capture mode using a fresh player process |
-| F2 | Toggle 1080p30 and 720p30 compatibility mode |
-| Close window | Keep it closed until the next USB connection |
+| Right-click | Open or close the processing panel; it never pauses playback |
+| Space | Pause or resume deliberately |
+| `R` | Reconnect the current capture mode in a fresh mpv process |
+| `F2` | Toggle 1080p and 720p capture modes |
+| `F` or double-click | Toggle fullscreen when the panel is closed |
+| Escape | Close the panel, then leave fullscreen |
+| `[` / `]` | Select the previous or next named preset while the panel is open |
+| Ctrl+S / Ctrl+L | Save or load the selected named preset |
+| Close window | Keep the preview closed until the next USB connection |
 
-The mode lasts for the current activation. A new USB connection or service
-restart starts at 1080p30. Playback controls are hidden; keyboard shortcuts and
-the short startup hint remain available.
+The Lua panel controls rotation, crop policy, render scale, stabilisation,
+denoise, and independent shadows, midtones, and highlights exposure,
+saturation, and sharpness. Press Enter to type an exact value for a selected
+slider. Settings survive reconnects within one USB activation. Named presets
+are stored at `$XDG_CONFIG_HOME/ugreen-hdmi-capture/presets.json` (by default,
+under `~/.config`).
 
-## Setup
-
-Follow [Setup](docs/SETUP.md) for dependencies, installation, startup, and removal.
-
-To reopen the preview without unplugging the adapter:
-
-```sh
-systemctl --user restart ugreen-hdmi-capture.service
-```
-
-## Recovery and limits
-
-The watchdog restarts the player after ten seconds without playback timestamp
-progress. It covers startup failure, end-of-stream, and stalled input while
-respecting deliberate pause and stop. A static BIOS image remains valid when
-timestamps advance.
-
-Corrupted frames with advancing timestamps require **R** or **F2**. The tool
-does not detect picture corruption or retain a global mode preference.
-
-Capture resolution describes the adapter's USB output, not the HDMI source
-timing. HDCP, unsupported HDMI timings, cable faults, and source failures are
-outside the recovery mechanism.
-
-## Structure
-
-| File | Purpose |
-| --- | --- |
-| `src/ugreen-hdmi-capture` | Bash launcher, USB lifecycle, and fresh-process mode changes |
-| `src/recovery.lua` | mpv keys and timestamp watchdog |
-| `systemd/` | User service and device path trigger |
-| `tests/` | Isolated launcher and Lua recovery checks |
-
-## Documentation
+Render scale from 150 to 200% creates a matching GPU intermediate target; it
+does not merely enlarge the window. The final image is fitted to the display
+separately. Stabilisation tracks small decoded-luma images on the CPU, while
+full-resolution geometry and image processing run through Vulkan. It does not
+generate interpolated frames.
 
 - [Setup and troubleshooting](docs/SETUP.md)
-- [Contribution and validation](.github/CONTRIBUTING.md)
-- [Security](.github/SECURITY.md)
+- [Native implementation, build, and validation](native/README.md)
 - [Maintenance notes](docs/MAINTENANCE.md)
-- [mpv manual](https://mpv.io/manual/master/)
+- [Contribution checks](.github/CONTRIBUTING.md)
+- [Security](.github/SECURITY.md)
 
-## License
-
-[Apache License 2.0 with Commons Clause 1.0](LICENSE). Use, modification, and
-redistribution are permitted under those terms. Commons Clause restricts selling
-the software, including products or services whose value derives entirely or
-substantially from it. This is a source-available license with a commercial
-restriction; see [NOTICE](NOTICE) for attribution.
+The application is Apache 2.0 with Commons Clause. The separately marked
+native mpv extension and its native tests are GPL-2.0-or-later; see
+[LICENSE](LICENSE), [NOTICE](NOTICE), and [native/COPYING](native/COPYING).

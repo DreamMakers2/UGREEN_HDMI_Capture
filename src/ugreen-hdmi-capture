@@ -7,6 +7,14 @@ readonly data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/ugreen-hdmi-capture"
 
 [[ -e "$capture_device" ]] || exit 0
 
+readonly mpv_bin="${UGREEN_MPV:-$data_dir/bin/mpv}"
+if [[ ! -x "$mpv_bin" ]]; then
+    echo "UGREEN: custom mpv missing at $mpv_bin; see native/README.md" >&2
+    exit 127
+fi
+session_dir=$(mktemp -d "$runtime_dir/ugreen-capture.XXXXXX") || exit 1
+export UGREEN_SESSION_STATE="$session_dir/state.json"
+
 preview_pid=''
 stop_preview() {
     if [[ -n "$preview_pid" ]]; then
@@ -14,14 +22,24 @@ stop_preview() {
         wait "$preview_pid" 2>/dev/null || true
     fi
 }
-trap 'stop_preview; exit 0' TERM INT HUP
+trap 'stop_preview; rm -rf -- "$session_dir"' EXIT
+trap 'exit 0' TERM INT HUP
 
 size=1920x1080
 while [[ -e "$capture_device" ]]; do
     # Explicit USB output mode; separate from the source's HDMI timing.
-    /usr/bin/mpv \
+    "$mpv_bin" \
     --no-config \
     --osc=no \
+    --load-scripts=no \
+    --input-default-bindings=no \
+    --input-builtin-bindings=no \
+    --input-builtin-dragging=no \
+    --vo=gpu-next \
+    --gpu-api=vulkan \
+    --hwdec=no \
+    --video-rotate=no \
+    --ugreen=yes \
     --profile=low-latency \
     --no-audio \
     --cache=no \
@@ -34,7 +52,7 @@ while [[ -e "$capture_device" ]]; do
     --input-ipc-server="$runtime_dir/ugreen-hdmi-capture.sock" \
     --script="$data_dir/recovery.lua" \
     --title="UGREEN HDMI Capture" \
-    --demuxer-lavf-o="input_format=mjpeg,video_size=$size,framerate=30" \
+    --demuxer-lavf-o="input_format=mjpeg,video_size=$size,framerate=60" \
     "av://v4l2:$capture_device" &
     preview_pid=$!
     while kill -0 "$preview_pid" 2>/dev/null; do

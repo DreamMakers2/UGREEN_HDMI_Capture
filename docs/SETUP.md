@@ -1,22 +1,32 @@
 # Setup and troubleshooting
 
-## 1. Prepare the desktop
+## Prepare the desktop
 
 Use a Linux graphical session with a systemd user manager and a UVC capture
-adapter. The recorded environment is CachyOS on x86_64, with mpv 0.41, FFmpeg 9,
-and systemd 261. mpv requires Lua scripting and V4L2/MJPEG input support.
-The adapter must provide MJPEG 1080p30 and 720p30 output.
-On CachyOS/Arch, install the runtime tools through the package manager:
+adapter. The recorded development environment is CachyOS/x86_64 with mpv 0.41,
+FFmpeg 9, and systemd 261. The custom player needs Lua scripting, V4L2/MJPEG
+input support, Vulkan support, and the normal mpv build dependencies.
+
+On CachyOS/Arch, the project-specific build dependencies include Meson, Ninja,
+Vulkan headers, and OpenCV. The native patch accepts either the `opencv4` or
+`opencv5` pkg-config module; the current Arch `opencv` package supplies the
+latter.
 
 ```sh
-sudo pacman -S --needed bash mpv systemd coreutils
+sudo pacman -S --needed bash mpv systemd coreutils meson ninja vulkan-headers opencv
 ```
 
-For repository checks, also install `lua` and `python`. To clone using the command
-below, install `git`. The launcher uses `/usr/bin/bash` and `/usr/bin/mpv`.
-The kernel's `uvcvideo` driver provides V4L2; no project firmware is involved.
+Also install a C/C++ compiler, Python 3, Lua/luac, Git, and the development
+packages required by the pinned mpv/libplacebo build. Package names vary by
+distribution. `tools/build-native.py` does not install dependencies and does
+not modify the system mpv.
 
-## 2. Get the source and identify the adapter
+The installed launcher uses `/usr/bin/bash` and a custom mpv at
+`~/.local/share/ugreen-hdmi-capture/bin/mpv`. Set `UGREEN_MPV` only for an
+isolated launcher test. The kernel's `uvcvideo` driver provides V4L2; this
+project does not install device firmware.
+
+## Get the source and identify the adapter
 
 ```sh
 git clone https://github.com/DreamMakers2/UGREEN_HDMI_Capture.git
@@ -24,19 +34,34 @@ cd UGREEN_HDMI_Capture
 ls -l /dev/v4l/by-id/usb-MACROSILICON_USB_Video-video-index0
 ```
 
-Connect HDMI from the source to the capture adapter, then connect its USB plug
-to the desktop. The logged-in graphical user requires read/write access to the
-V4L2 device. Use your distribution's device-access policy to grant that access.
+Connect HDMI to the adapter, then connect the adapter to the desktop. The
+logged-in graphical user needs read/write access to that V4L2 device. If the
+adapter uses another by-id name, update the device path consistently in the
+launcher and both user units before installation.
 
-The launcher in `src/` and both systemd units use the same device path. If your
-adapter has a different V4L2 by-id name, replace that path in all three files before
-installation. This tool configures MJPEG at 1920×1080 or 1280×720, 30 fps.
+The launcher requests MJPEG at 1920x1080 or 1280x720, 60 fps. This does not
+measure unique frame delivery. The historical physical baseline is 30 fps in
+both modes; do not describe the 60 fps request as a validated capture rate.
 
-## 3. Install
+## Build and install
 
-Run from the repository root as the desktop user:
+Build from the repository root:
 
 ```sh
+python tools/build-native.py
+```
+
+The resulting player is `.build/native-build/mpv`. Its synthetic checks are
+not a deployment approval. The current development environment must not stop
+or restart the live capture service for this work without separate approval.
+Install and enable the user service only after every required gate in
+[the working state](WORKING_STATE.md) has passed.
+
+```sh
+install -Dm755 .build/native-build/mpv "$HOME/.local/share/ugreen-hdmi-capture/bin/mpv"
+for module in src/lua/*.lua; do
+    install -Dm644 "$module" "$HOME/.local/share/ugreen-hdmi-capture/lua/$(basename "$module")"
+done
 install -Dm755 src/ugreen-hdmi-capture "$HOME/.local/bin/ugreen-hdmi-capture"
 install -Dm644 src/recovery.lua "$HOME/.local/share/ugreen-hdmi-capture/recovery.lua"
 install -Dm644 systemd/ugreen-hdmi-capture.service "$HOME/.config/systemd/user/ugreen-hdmi-capture.service"
@@ -46,34 +71,35 @@ systemctl --user enable --now ugreen-hdmi-capture.path
 systemctl --user restart ugreen-hdmi-capture.service
 ```
 
-The service expands `%h` to the desktop user's home directory. The commands use
-the standard `~/.config` and `~/.local/share` locations. With a custom
-`XDG_CONFIG_HOME`, install the units in its `systemd/user` directory. With a
-custom `XDG_DATA_HOME`, install `recovery.lua` in its `ugreen-hdmi-capture`
-subdirectory and set the same value in the user service's environment through
-`systemctl --user edit ugreen-hdmi-capture.service`:
+The service expands `%h` to the desktop user's home directory. With a custom
+`XDG_CONFIG_HOME`, install the units below its `systemd/user` directory. With a
+custom `XDG_DATA_HOME`, install `bin/mpv`, `recovery.lua`, and the Lua modules
+below its `ugreen-hdmi-capture` directory, then set the same value in the user
+service environment:
 
 ```ini
 [Service]
 Environment=XDG_DATA_HOME=%h/custom-data
 ```
 
-Replace `%h/custom-data` with your chosen data directory. Reload and restart the
-service after changing its environment. An export in the installation shell
-does not configure the user service environment.
+Reload and restart the service after changing its environment. An export in an
+installation shell does not configure the user service.
 
-## 4. Operate
+## Operate
 
-The connected adapter opens a 1080p30 preview. Press R to reconnect and F2 to
-toggle 720p30/1080p30. Closing the window keeps it closed until USB removal.
-To open it again directly:
+Each USB activation starts in the 1080p request mode. Use `R` for a fresh
+process in the current mode and `F2` to switch between the 1080p and 720p
+requests. Right-click opens the processing panel without pausing. See the
+[README](../README.md) for the remaining controls and preset behavior.
+
+Closing the window keeps it closed until USB removal. To reopen it without
+unplugging the adapter, restart the user service:
 
 ```sh
 systemctl --user restart ugreen-hdmi-capture.service
 ```
 
-To run the installed launcher manually, stop the path unit first and then the
-service, so the path cannot reactivate it:
+For a manual run, stop the path unit first so it cannot relaunch the service:
 
 ```sh
 systemctl --user stop ugreen-hdmi-capture.path
@@ -81,39 +107,44 @@ systemctl --user stop ugreen-hdmi-capture.service
 "$HOME/.local/bin/ugreen-hdmi-capture"
 ```
 
-After closing the manual preview, unplug the adapter to let the wrapper exit.
-Restore automatic launch with `systemctl --user start ugreen-hdmi-capture.path`.
+After the manual preview exits, start the path unit again with
+`systemctl --user start ugreen-hdmi-capture.path`.
 
 ## Troubleshooting
 
-- No preview: check the exact device path above and the user's access to it.
+- No preview: verify the exact device path and the user's V4L2 access.
+- `custom mpv missing`: build and install the player described above, or set
+  `UGREEN_MPV` for an isolated test.
 - Service errors: inspect `systemctl --user status ugreen-hdmi-capture.service`
   and `journalctl --user -u ugreen-hdmi-capture.service`.
-- Missing R/F2 controls: check the installed Lua file and the service's data
-  directory environment. The startup hint displays both shortcuts.
-- Advancing but corrupted video: press R or F2. The timestamp watchdog detects
-  stalled playback; it does not inspect image content.
-- Another camera program holding the adapter: close that program before opening
-  the preview.
+- Missing processing controls: verify the installed Lua modules and the
+  service's `XDG_DATA_HOME` setting.
+- Advancing but corrupted video: press `R` or `F2`. The watchdog sees stalled
+  timestamps; it cannot judge image corruption.
+- Another camera application holds the adapter: close that application before
+  opening the preview.
 
-The local IPC socket lives in `XDG_RUNTIME_DIR`. See [Security](../.github/SECURITY.md)
-for its access implications. Logs and captured source screens can contain
-personal data; exclude them from public reports.
+The local IPC socket is in `XDG_RUNTIME_DIR`; see
+[Security](../.github/SECURITY.md) for its access implications. Capture logs
+and screenshots can contain private source-screen data.
 
 ## Update or remove
 
-To update, repeat the installation commands using the new checkout. Restarting
-returns capture to 1080p30. Moving the checkout does not affect installed copies.
+To update, repeat the build and installation steps from the new checkout after
+the validation gate is satisfied. Installed copies do not follow later source
+edits automatically.
 
-To remove the default installation:
+To remove a default installation:
 
 ```sh
 systemctl --user disable --now ugreen-hdmi-capture.path
 systemctl --user stop ugreen-hdmi-capture.service
 rm "$HOME/.config/systemd/user/ugreen-hdmi-capture.path" "$HOME/.config/systemd/user/ugreen-hdmi-capture.service"
-rm "$HOME/.local/bin/ugreen-hdmi-capture" "$HOME/.local/share/ugreen-hdmi-capture/recovery.lua"
+rm "$HOME/.local/bin/ugreen-hdmi-capture"
+rm -r "$HOME/.local/share/ugreen-hdmi-capture"
 systemctl --user daemon-reload
 ```
 
-For customized directories, use the same locations chosen during installation.
-Remove any service override created for that customization as well.
+For customized directories, remove the corresponding locations and any service
+override used to set `XDG_DATA_HOME`. Presets remain under `XDG_CONFIG_HOME`
+until removed separately.

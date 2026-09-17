@@ -1,0 +1,256 @@
+--- a/meson.options
++++ b/meson.options
+@@ -1,4 +1,5 @@
+ # booleans
++option('ugreen', type: 'boolean', value: false, description: 'UGREEN processing extension')
+ option('gpl', type: 'boolean', value: true, description: 'GPL (version 2 or later) build')
+ option('cplayer', type: 'boolean', value: true, description: 'mpv CLI player')
+ option('libmpv', type: 'boolean', value: true, description: 'libmpv library')
+--- a/meson.build
++++ b/meson.build
+@@ -42,8 +42,18 @@
+                 libswresample,
+                 libswscale]
+ 
++if get_option('ugreen')
++    if not get_option('gpl')
++        error('UGREEN requires a GPL build')
++    endif
++    add_languages('cpp', native: false)
++    dependencies += dependency('opencv4', 'opencv5', version: '>=4.5')
++    dependency('libplacebo', version: '>=7.351.0')
++endif
++
+ # Keeps track of all enabled/disabled features
+ features = {
++    'ugreen': get_option('ugreen'),
+     'debug': get_option('debug'),
+     'ffmpeg': true,
+     'gpl': get_option('gpl'),
+@@ -266,6 +276,11 @@
+     'ta/ta_talloc.c',
+     'ta/ta_utils.c',
+ )
++if get_option('ugreen')
++    sources += files('video/out/ugreen/renderer.c', 'video/out/ugreen/geometry.c',
++                     'video/out/ugreen/motion.cpp')
++endif
++
+ 
+ 
+ # compiler stuff
+--- a/video/out/gpu/video.h
++++ b/video/out/gpu/video.h
+@@ -131,6 +131,7 @@
+ };
+ 
+ struct gl_video_opts {
++    bool ugreen;
+     int dumb_mode;
+     struct scaler_config scaler[4];
+     float gamma;
+--- a/video/out/gpu/video.c
++++ b/video/out/gpu/video.c
+@@ -545,6 +545,7 @@
+             {"video", BLEND_SUBS_VIDEO})},
+         {"glsl-shaders", OPT_PATHLIST(user_shaders), .flags = M_OPT_FILE},
+         {"glsl-shader", OPT_CLI_ALIAS("glsl-shaders-append")},
++        {"ugreen", OPT_BOOL(ugreen)},
+         {"glsl-shader-opts", OPT_KEYVALUELIST(user_shader_opts)},
+         {"deband", OPT_BOOL(deband)},
+         {"deband", OPT_SUBSTRUCT(deband_opts, deband_conf)},
+--- a/video/out/vo.h
++++ b/video/out/vo.h
+@@ -57,6 +57,9 @@
+ enum mp_voctrl {
+     /* signal a device reset seek */
+     VOCTRL_RESET = 1,
++    VOCTRL_UGREEN_SET,
++    VOCTRL_UGREEN_GET,
++    VOCTRL_UGREEN_STATUS,
+     /* Handle input and redraw events, called by vo_check_events() */
+     VOCTRL_CHECK_EVENTS,
+     /* signal a device pause */
+--- a/player/command.c
++++ b/player/command.c
+@@ -2893,6 +2893,26 @@
+     return M_PROPERTY_NOT_IMPLEMENTED;
+ }
+ 
++static int mp_property_ugreen(void *ctx, struct m_property *prop, int action, void *arg)
++{
++    MPContext *mpctx = ctx;
++    bool status = strcmp(prop->name, "ugreen-status") == 0;
++    if (action == M_PROPERTY_GET_TYPE) {
++        *(struct m_option *)arg = (struct m_option){.type = CONF_TYPE_NODE};
++        return M_PROPERTY_OK;
++    }
++    if (!mpctx->video_out) return M_PROPERTY_UNAVAILABLE;
++    int request;
++    if (action == M_PROPERTY_GET)
++        request = status ? VOCTRL_UGREEN_STATUS : VOCTRL_UGREEN_GET;
++    else if (action == M_PROPERTY_SET && !status)
++        request = VOCTRL_UGREEN_SET;
++    else
++        return M_PROPERTY_NOT_IMPLEMENTED;
++    return vo_control(mpctx->video_out, request, arg) > 0 ?
++           M_PROPERTY_OK : M_PROPERTY_ERROR;
++}
++
+ static int mp_property_vo_configured(void *ctx, struct m_property *prop,
+                                      int action, void *arg)
+ {
+@@ -4454,6 +4474,8 @@
+     M_PROPERTY_ALIAS("width", "video-params/w"),
+     M_PROPERTY_ALIAS("height", "video-params/h"),
+     {"current-window-scale", mp_property_current_window_scale},
++    {"ugreen-processing", mp_property_ugreen},
++    {"ugreen-status", mp_property_ugreen},
+     {"vo-configured", mp_property_vo_configured},
+     {"vo-passes", mp_property_vo_passes},
+     {"perf-info", mp_property_perf_info},
+--- a/video/out/vo_gpu_next.c
++++ b/video/out/vo_gpu_next.c
+@@ -29,6 +29,9 @@
+ #include <libplacebo/utils/frame_queue.h>
+ 
+ #include "config.h"
++#if HAVE_UGREEN
++#include "ugreen/renderer.h"
++#endif
+ #include "common/common.h"
+ #include "misc/io_utils.h"
+ #include "options/m_config.h"
+@@ -103,6 +106,9 @@
+ };
+ 
+ struct priv {
++#if HAVE_UGREEN
++    struct ug_renderer *ugreen;
++#endif
+     struct mp_log *log;
+     struct mpv_global *global;
+     struct ra_ctx *ra_ctx;
+@@ -419,6 +425,7 @@
+ }
+ 
+ struct frame_priv {
++    uint64_t ugreen_frame_id;
+     struct vo *vo;
+     struct osd_state subs;
+     uint64_t osd_sync;
+@@ -1015,10 +1022,16 @@
+     bool cache_frame = will_redraw || frame->still;
+     bool can_interpolate = opts->interpolation && frame->display_synced &&
+                            !frame->still && frame->num_frames > 1;
++#if HAVE_UGREEN
++    if (p->ugreen) can_interpolate = false;
++#endif
+     double pts_offset = can_interpolate ? frame->ideal_frame_vsync : 0;
+     params.info_callback = info_callback;
+     params.info_priv = vo;
+     params.skip_caching_single_frame = !cache_frame;
++#if HAVE_UGREEN
++    if (p->ugreen) params.frame_mixer = NULL;
++#endif
+     params.preserve_mixing_cache = p->next_opts->inter_preserve && !frame->still;
+     if (frame->still)
+         params.frame_mixer = NULL;
+@@ -1071,6 +1084,7 @@
+         struct frame_priv *fp = talloc_zero(mpi, struct frame_priv);
+         mpi->priv = fp;
+         fp->vo = vo;
++        fp->ugreen_frame_id = id;
+ 
+         pl_queue_push(p->queue, &(struct pl_source_frame) {
+             .pts = mpi->pts,
+@@ -1403,8 +1417,19 @@
+             update_hook_opts_dynamic(p, p->hooks[i], frame->current);
+     }
+ 
+-    // Render frame
+-    if (!pl_render_image_mix(p->rr, &mix, &target, &params)) {
++    // Reuse the mapped source; processing targets remain on the same GPU.
++    bool render_ok;
++#if HAVE_UGREEN
++    if (p->ugreen && mix.num_frames > 0) {
++        const struct pl_frame *image = pl_frame_mix_current(&mix);
++        struct mp_image *mpi = image ? image->user_data : NULL;
++        struct frame_priv *fp = mpi ? mpi->priv : NULL;
++        render_ok = image && ug_render(p->ugreen, mpi, fp->ugreen_frame_id,
++                              image, &target, &params);
++    } else
++#endif
++        render_ok = pl_render_image_mix(p->rr, &mix, &target, &params);
++    if (!render_ok) {
+         MP_ERR(vo, "Failed rendering frame!\n");
+         goto done;
+     }
+@@ -1727,7 +1752,14 @@
+         image.num_overlays = 0;
+     }
+ 
+-    if (!pl_render_image(p->rr, &image, &target, &params)) {
++    bool screenshot_ok;
++#if HAVE_UGREEN
++    if (p->ugreen) {
++        screenshot_ok = ug_screenshot(p->ugreen, &target, &params);
++    } else
++#endif
++        screenshot_ok = pl_render_image(p->rr, &image, &target, &params);
++    if (!screenshot_ok) {
+         MP_ERR(vo, "Failed rendering frame!\n");
+         goto done;
+     }
+@@ -1799,6 +1831,18 @@
+     struct priv *p = vo->priv;
+ 
+     switch (request) {
++#if HAVE_UGREEN
++    case VOCTRL_UGREEN_SET:
++        if (!p->ugreen || !ug_settings(p->ugreen, data)) return VO_FALSE;
++        vo->want_redraw = true;
++        return VO_TRUE;
++    case VOCTRL_UGREEN_GET:
++        if (!p->ugreen) return VO_FALSE;
++        ug_get_settings(p->ugreen, data); return VO_TRUE;
++    case VOCTRL_UGREEN_STATUS:
++        if (!p->ugreen) return VO_FALSE;
++        ug_status(p->ugreen, data); return VO_TRUE;
++#endif
+     case VOCTRL_SET_PANSCAN:
+         resize(vo);
+         return VO_TRUE;
+@@ -1831,6 +1875,9 @@
+     }
+ 
+     case VOCTRL_RESET:
++#if HAVE_UGREEN
++        ug_reset(p->ugreen);
++#endif
+         // Defer until the first new frame (unique ID) actually arrives
+         p->want_reset = true;
+         return VO_TRUE;
+@@ -2107,6 +2154,9 @@
+ 
+     pl_icc_close(&p->icc_profile);
+     pl_renderer_destroy(&p->rr);
++#if HAVE_UGREEN
++    ug_destroy(&p->ugreen);
++#endif
+ 
+     for (int i = 0; i < VO_PASS_PERF_MAX; ++i) {
+         pl_shader_info_deref(&p->perf_fresh.info[i].shader);
+@@ -2168,6 +2218,12 @@
+     pl_gpu_set_cache(p->gpu, p->shader_cache.cache);
+     p->rr = pl_renderer_create(p->pllog, p->gpu);
+     p->queue = pl_queue_create(p->gpu);
++#if HAVE_UGREEN
++    if (gl_opts->ugreen) {
++        p->ugreen = ug_create(p->pllog, p->gpu);
++        if (!p->ugreen) goto err_out;
++    }
++#endif
+     p->osd_fmt[SUBBITMAP_LIBASS] = pl_find_named_fmt(p->gpu, "r8");
+     p->osd_fmt[SUBBITMAP_BGRA] = pl_find_named_fmt(p->gpu, "bgra8");
+     p->osd_sync = 1;
