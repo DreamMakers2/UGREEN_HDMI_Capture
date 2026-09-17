@@ -4,16 +4,22 @@ A Linux, video-only preview for UGREEN/MacroSilicon USB HDMI capture adapters.
 It opens the V4L2/MJPEG device with a custom, separately built mpv 0.41
 `gpu-next` Vulkan renderer. The application does not record or capture audio.
 
-This development version is still subject to the validation gate in
-[the working state](docs/WORKING_STATE.md). Do not replace an installed player
-or deploy it to the capture service until that gate, including the physical
-device checks, has passed.
+Native, synthetic, and approved physical validation have passed; see
+[the working state](docs/WORKING_STATE.md) for the record. Final installation
+or deployment still requires explicit user authorization.
 
-The launcher requests 1920x1080 or 1280x720 MJPEG at 60 fps. That is a request
-for the adapter's advertised mode, not proof that it delivers 60 distinct
-source frames per second. The earlier physical validation covered 1080p30 and
-720p30 only. Physical frame delivery and end-to-end latency have not been
-established for this pipeline.
+The launcher requests 1920x1080 or 1280x720 MJPEG at 60 fps. Hardware testing
+shows 1080p has about 30 usable frames per second: although the adapter
+advertises 60, its direct V4L2 stream alternates full JPEGs with four-byte
+stubs sharing a PTS. Valid JPEGs arrive every 32–36 ms, and FFmpeg independently
+reports progressive 30 fps. At 720p it delivers 60 usable fps. The custom GPU
+path has also passed a synthetic 1080p60 run, which is not adapter evidence.
+
+The latest 10-second hardware runs rendered 1080p at 29.923 fps with a
+2880x1620 target and 29.875 fps with the full 3840x2160 target. Full processing
+at 720p rendered 59.953 fps at 2560x1440. All runs reported zero drops and no
+renderer or Lua errors. No numerical glass-to-glass latency measurement has
+been made.
 
 | Control | Action |
 | --- | --- |

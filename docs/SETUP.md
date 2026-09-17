@@ -39,9 +39,11 @@ logged-in graphical user needs read/write access to that V4L2 device. If the
 adapter uses another by-id name, update the device path consistently in the
 launcher and both user units before installation.
 
-The launcher requests MJPEG at 1920x1080 or 1280x720, 60 fps. This does not
-measure unique frame delivery. The historical physical baseline is 30 fps in
-both modes; do not describe the 60 fps request as a validated capture rate.
+The launcher requests MJPEG at 1920x1080 or 1280x720, 60 fps. Approved hardware
+testing found 30 usable fps at 1080p and 60 usable fps at 720p. At 1080p the
+adapter advertises 60 fps but alternates full JPEGs with four-byte stubs at the
+same paired PTS; valid JPEGs arrive every 32–36 ms. The custom GPU pipeline has
+also passed a synthetic 1080p60 run, which does not change the adapter result.
 
 ## Build and install
 
@@ -51,11 +53,9 @@ Build from the repository root:
 python tools/build-native.py
 ```
 
-The resulting player is `.build/native-build/mpv`. Its synthetic checks are
-not a deployment approval. The current development environment must not stop
-or restart the live capture service for this work without separate approval.
-Install and enable the user service only after every required gate in
-[the working state](WORKING_STATE.md) has passed.
+The resulting player is `.build/native-build/mpv`. Native, synthetic, and
+physical validation have passed. Installing it or enabling the user service is
+a separate external action and requires final user authorization.
 
 ```sh
 install -Dm755 .build/native-build/mpv "$HOME/.local/share/ugreen-hdmi-capture/bin/mpv"
@@ -131,8 +131,8 @@ and screenshots can contain private source-screen data.
 ## Update or remove
 
 To update, repeat the build and installation steps from the new checkout after
-the validation gate is satisfied. Installed copies do not follow later source
-edits automatically.
+final user authorization. Installed copies do not follow later source edits
+automatically.
 
 To remove a default installation:
 

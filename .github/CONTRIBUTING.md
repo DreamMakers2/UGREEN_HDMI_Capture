@@ -31,14 +31,22 @@ ignored `.build/evidence/` path.
 
 The launcher test uses a fake player and temporary files. The Lua tests cover
 recovery and controls without a running mpv. Native and Lua-window tests verify
-implementation behavior, but none is a claim about HDMI hardware, physical
-frame rate, or capture-to-display latency.
+implementation behavior. They do not measure capture-to-display latency.
 
-For a capture-behavior change, include observed source output for `R`, `F2`,
-pause, close, recovery, and the requested mode in the pull request. Do that
-only in an approved physical-validation window; do not interrupt a live capture
-service to collect it. Exclude logs and screenshots containing account, host,
-session, or source-screen details.
+For hardware changes, use the opt-in live-device checks only with explicit
+approval. Both commands temporarily stop the user path/service and restore the
+units that were active before the run; they save no captured images:
+
+```sh
+python tests/hardware.py --run
+python tests/hardware.py --run --reconnect
+```
+
+The first command records the requested modes, processing state, rendered rate,
+and drops. The second additionally asks for a physical unplug/replug and checks
+fresh default activation. These results establish device behavior, but do not
+measure numerical glass-to-glass latency. Exclude logs and screenshots
+containing account, host, session, or source-screen details.
 
 Application contributions use the repository [LICENSE](../LICENSE), including
 Commons Clause 1.0. Native extension code and marked native tests use

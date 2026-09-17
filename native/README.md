@@ -38,9 +38,9 @@ python tools/build-native.py
 ```
 
 The output is `.build/native-build/mpv`. It is intentionally ignored by Git.
-Building it does not authorize installation or a live capture-service restart;
-follow the physical validation gate in
-[the working state](../docs/WORKING_STATE.md).
+The native, synthetic, and approved physical checks have passed. Installing the
+custom player or restarting an installed capture service remains subject to
+final user authorization; see [the working state](../docs/WORKING_STATE.md).
 
 ## Native checks
 
@@ -76,9 +76,10 @@ an opt-in custom mpv against a generated `testsrc2` 1080p60 source, checks nativ
 settings and render dimensions, and requires sustained synthetic timing at
 200% scale with denoise.
 
-All of these checks have passed for the current implementation. They are not
-physical capture or latency evidence. Use `--keep-artifacts` with the final
-command only when retained synthetic screenshots and logs are needed for review.
+All of these checks have passed for the current implementation. They are
+synthetic GPU-pipeline evidence, not physical capture or latency evidence. Use
+`--keep-artifacts` with the final command only when retained synthetic
+screenshots and logs are needed for review.
 
 ## Geometry and reference components
 

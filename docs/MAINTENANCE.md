@@ -24,24 +24,37 @@ focused checks are in `tests/`. Run the relevant checks in
 ## Evidence and limits
 
 The original hardware repair reproduced corrupted BIOS frames with both direct
-mpv and FFmpeg capture. Switching modes restored readable output. The prior
-physical checks passed at 1080p30 and 720p30, including `R`, `F2`, pause, close,
-and fresh-process recovery. Replacing a live V4L2 file in mpv 0.41/FFmpeg 9
-crashed, so recovery deliberately opens a fresh process.
+mpv and FFmpeg capture. Switching modes restored readable output. Replacing a
+live V4L2 file in mpv 0.41/FFmpeg 9 crashed, so recovery deliberately opens a
+fresh process.
 
-The current native build, Vulkan shader, geometry, OpenCV motion, and synthetic
-native mpv checks pass. They show that the custom pipeline builds and processes
-a generated 1080p60 source. They do not demonstrate adapter frame delivery,
-image quality from HDMI hardware, sustained physical performance, or end-to-end
-latency. The live capture service remains outside test scope until an approved
-physical-validation window is available.
+The custom native build, Vulkan shader, geometry, OpenCV motion, and synthetic
+native mpv checks pass. The latter includes a timed 1080p60, 200%-scale,
+denoise run and establishes GPU-pipeline behavior only.
+
+Approved 10-second hardware runs passed with zero drops and no renderer or Lua
+errors: 1080p at 150% rendered 29.923 fps (2880x1620); full 1080p processing
+rendered 29.875 fps (3840x2160); and full 720p processing rendered 59.953 fps
+(2560x1440). The full test used 37-degree stabilised processing, neutral tonal
+controls except 0.4 sharpness, and hqdn3d `1.5:1:2:1`. Right-click, pause,
+`R`, `F2`, PID/state persistence, and the closed-window behavior all passed.
+The user's visual feedback was positive.
+
+Direct V4L2 inspection explains the 1080p result: its advertised 60 fps stream
+alternates about 530 KB JPEGs and four-byte stubs sharing paired PTS, so only
+the 32–36 ms valid JPEGs provide usable progressive frames. Standalone FFmpeg independently
+decodes progressive frames at about 30 per second. The 720p stream provides usable 60 fps. The approved
+unplug/replug test also passed: removal exited the old launcher cleanly, and
+the reappeared device opened a fresh default 1080p activation at 29.835 fps
+over five seconds with zero drops and no runtime errors.
 
 Keep synthetic results and hardware observations separate in commits, issues,
-and documentation. Do not derive latency from `cpu_submit_ms`: it is CPU
-analysis/submission time, not GPU completion or capture-to-display latency.
+and documentation. No numerical glass-to-glass latency measurement exists.
+Do not derive latency from `cpu_submit_ms`: it is CPU analysis/submission time,
+not GPU completion or capture-to-display latency.
 
 ## Installed copies
 
 Installed desktop files are independent of the checkout. Rebuild and install
-an update through [Setup](SETUP.md) after source changes and its validation
-gate. Keep `AGENTS.md` and local `.codex/` settings out of version control.
+an update through [Setup](SETUP.md) after final user authorization. Keep
+`AGENTS.md` and local `.codex/` settings out of version control.

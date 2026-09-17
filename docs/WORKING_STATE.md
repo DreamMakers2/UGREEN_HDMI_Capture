@@ -3,13 +3,15 @@
 ## Objective and boundaries
 
 Implement the approved Vulkan/libplacebo processing and stabilisation design.
-The local software is built and tested. Physical capture, distinct source-frame
-rate, latency, and reconnect acceptance remain open. Do not claim completion or
-install the development build until those gates pass.
+The local software and physical capture/recovery tests pass. The user confirmed
+the clock image looks good. Numerical glass-to-glass latency and distinct-source
+image cadence (rather than decoded-frame cadence) have not been measured.
+Installation of the new build is the remaining approval gate.
 
-The installed capture service is still active and unchanged. Meson and
-vulkan-headers installation was explicitly approved and completed. Temporary
-service interruption, deployment, and a public repository push are not approved.
+The installed capture service is active and unchanged. Meson/vulkan-headers and
+temporary service interruption for hardware tests were explicitly approved.
+Every isolated test restored the original path/service. Deployment and a public
+repository push are not approved.
 
 ## Architecture
 
@@ -56,15 +58,34 @@ service interruption, deployment, and a public repository push are not approved.
 - Independent review found no remaining P0/P1 blocker. Final focused review
   covered new UI scaling, cached rendering and launcher isolation.
 
+## Physical evidence (2026-09-17)
+
+- Approved isolated launcher test: 1080 baseline 150% at 29.923 fps; full
+  processing 200% at 29.875 fps and 3840x2160; 720 full processing at 59.953 fps
+  and 2560x1440. Ten-second windows, zero decoder/render/delayed drops.
+- Full processing used 37-degree rotation, stabilisation, sharpness 0.4 in all
+  zones, and hqdn3d 1.5:1:2:1. No renderer or Lua runtime errors.
+- 1080's advertised 60 fps is misleading: V4L2 verbose shows full ~530KB JPEGs
+  alternating with 4-byte stub buffers at the same timestamp per pair. Usable
+  JPEG timestamps advance 32–36ms. Standalone FFmpeg confirms progressive 30fps.
+  V4L2's ~60 dequeues/s therefore does not prove 60 images/s. 720 delivers 60fps.
+- Repeated right clicks never paused; Space did. R/F2 started fresh processes
+  while retaining settings. Close left the launcher waiting for unplug.
+- User physically unplugged/reconnected: old launcher exited normally; fresh
+  activation opened default 1080 at 29.835 fps with zero drops. The harness
+  emulates the unchanged path unit launching the uninstalled build on reconnect.
+- User clock feedback: "yes its good". No numerical latency or source-frame
+  uniqueness claim. CPU submit timing is not GPU completion or display latency.
+- Hardware checks: `python tests/hardware.py --run` and
+  `python tests/hardware.py --run --reconnect --duration 5`. Explicit permission
+  is required because these temporarily stop and restore live user units.
+
 ## Continuation
 
-1. Obtain explicit approval to stop the live path/service temporarily, run the
-   local custom build against 1080p/720p capture, then restore original service.
-2. Validate physical rates, source uniqueness, latency, recovery and user visual
-   acceptance. A changing source/timecode and physical reconnect may need user
-   participation. CPU submit timing does not measure GPU completion or latency.
-3. Resolve findings, update relevant evidence, and request deployment only when
-   the concrete tested installation is ready. Public push remains unapproved.
+1. Request installation of the tested binary and application files, followed by
+   a controlled service restart. Do not replace system mpv.
+2. Validate installed behavior and update final status. Public push remains
+   unapproved. Do not claim a measured glass-to-glass latency.
 
 Build output stays in ignored .build/native-build; pinned source remains under
 .build/mpv-0.41.0 for continuation. Synthetic screenshots contain no capture data.
