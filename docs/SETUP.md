@@ -122,6 +122,10 @@ After the manual preview exits, start the path unit again with
 - No preview: verify the exact device path and the user's V4L2 access.
 - `custom mpv missing`: build and install the player described above, or set
   `UGREEN_MPV` for an isolated test.
+- `error while loading shared libraries` after a system update: move the
+  generated `.build/native-build` directory aside, then rebuild and reinstall
+  the custom player using the steps above. Verify the preview starts before
+  removing the old build directory.
 - Service errors: inspect `systemctl --user status ugreen-hdmi-capture.service`
   and `journalctl --user -u ugreen-hdmi-capture.service`.
 - Missing processing controls: verify the installed Lua modules and the

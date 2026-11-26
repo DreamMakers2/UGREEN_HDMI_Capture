@@ -82,6 +82,10 @@ units were not changed. The user tested and accepted the result, and authorized 
 
 ## Installed state
 
+- 2026-11-26: rebuilt and reinstalled custom mpv after a system update removed
+  the library versions it required. The player now links against libplacebo
+  7.387, OpenCV 5.1, and sndio ABI 9. The user service and USB watcher are active,
+  with the installed player rendering live 1080p at about 30 fps.
 - Player: ~/.local/share/ugreen-hdmi-capture/bin/mpv; launcher:
   ~/.local/bin/ugreen-hdmi-capture; recovery.lua and lua/ modules beside bin/.
 - Installed file hashes match tested sources/binary. The running process resolves
